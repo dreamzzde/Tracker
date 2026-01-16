@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>74kg Smart Tracker</title>
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1614/1614392.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: sans-serif; background-color: #f8fafc; }
+        .card { background: white; border-radius: 20px; shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .btn-green { background-color: #16a34a; transition: all 0.1s; }
+        .btn-green:active { transform: scale(0.98); }
+    </style>
+</head>
+<body class="p-4 pb-24 max-w-md mx-auto">
+
+    <header class="flex justify-between items-center mb-6 bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+        <div>
+            <h1 class="text-2xl font-black text-gray-800 tracking-tighter italic">MISSION<span class="text-green-600">74</span></h1>
+            <p id="feedback" class="text-[10px] font-bold text-blue-500 uppercase">Warte auf Eingabe...</p>
+        </div>
+        <div class="text-right">
+            <div id="score" class="text-3xl font-black text-green-600 leading-none">0%</div>
+            <p class="text-[10px] uppercase text-gray-400 font-bold tracking-widest">Disziplin</p>
+        </div>
+    </header>
+
+    <div class="card p-6 mb-8 border-t-8 border-green-500">
+        <input id="food" type="text" oninput="autoCheck()" placeholder="Was isst du gerade?" class="w-full text-xl font-bold placeholder-gray-300 border-none focus:ring-0 p-0 mb-4 outline-none">
+        
+        <div class="flex gap-3 mb-5">
+            <select id="type" class="w-1/2 bg-gray-50 border border-gray-200 p-3 rounded-2xl font-bold text-gray-600">
+                <option>Frühstück</option><option>Mittag</option><option>Abendessen</option><option>Snack</option>
+            </select>
+            <select id="status" class="w-1/2 bg-gray-50 border border-gray-200 p-3 rounded-2xl font-bold text-gray-600 text-center">
+                <option value="green">✅ Top</option>
+                <option value="yellow">⚠️ Medium</option>
+                <option value="red">❌ Cheat</option>
+            </select>
+        </div>
+        
+        <button onclick="save()" class="w-full btn-green text-white py-5 rounded-2xl font-black text-lg uppercase shadow-lg">Eintragen</button>
+    </div>
+
+    <div id="list" class="space-y-4"></div>
+
+    <script>
+        // Logik für die automatische Bewertung
+        const goodWords = ['salat', 'gemüse', 'hähnchen', 'quark', 'ei', 'fisch', 'brokkoli', 'wasser', 'apfel', 'beeren', 'tofu', 'linsen', 'kartoffel', 'spinat'];
+        const badWords = ['pizza', 'burger', 'bier', 'cola', 'schokolade', 'chips', 'kuchen', 'pommes', 'döner', 'nudeln', 'zucker', 'alkohol'];
+
+        function autoCheck() {
+            const input = document.getElementById('food').value.toLowerCase();
+            const statusSelect = document.getElementById('status');
+            const feedback = document.getElementById('feedback');
+
+            if (input === "") {
+                feedback.innerText = "Warte auf Eingabe...";
+                feedback.className = "text-[10px] font-bold text-blue-500 uppercase";
+                return;
+            }
+
+            // Prüfung
+            let isGood = goodWords.some(word => input.includes(word));
+            let isBad = badWords.some(word => input.includes(word));
+
+            if (isGood) {
+                statusSelect.value = "green";
+                feedback.innerText = "Klingt super! Genau richtig für 74kg.";
+                feedback.className = "text-[10px] font-bold text-green-600 uppercase";
+            } else if (isBad) {
+                statusSelect.value = "red";
+                feedback.innerText = "Vorsicht! Das wirft dich zurück.";
+                feedback.className = "text-[10px] font-bold text-red-600 uppercase";
+            } else {
+                statusSelect.value = "yellow";
+                feedback.innerText = "Ganz okay, achte auf die Portion.";
+                feedback.className = "text-[10px] font-bold text-yellow-600 uppercase";
+            }
+        }
+
+        function save() {
+            const food = document.getElementById('food').value;
+            const type = document.getElementById('type').value;
+            const status = document.getElementById('status').value;
+            if(!food) return;
+
+            const entry = { food, type, status, id: Date.now(), timestamp: Date.now(), 
+                            date: new Date().toLocaleDateString('de-DE', {weekday: 'short', day: '2-digit'}) };
+            
+            const entries = JSON.parse(localStorage.getItem('m74') || '[]');
+            entries.unshift(entry);
+            localStorage.setItem('m74', JSON.stringify(entries));
+            
+            document.getElementById('food').value = '';
+            render();
+        }
+
+        function render() {
+            const entries = JSON.parse(localStorage.getItem('m74') || '[]');
+            const list = document.getElementById('list');
+            list.innerHTML = '';
+
+            const last7Days = entries.filter(e => e.timestamp > Date.now() - 7*24*60*60*1000);
+            const score = last7Days.length ? Math.round((last7Days.filter(e => e.status === 'green').length / last7Days.length) * 100) : 0;
+            document.getElementById('score').innerText = score + '%';
+
+            entries.forEach(e => {
+                const border = e.status === 'green' ? 'border-green-500' : (e.status === 'yellow' ? 'border-yellow-500' : 'border-red-500');
+                const div = document.createElement('div');
+                div.className = `card p-5 flex items-center gap-4 border-l-8 ${border} bg-white shadow-sm`;
+                div.innerHTML = `<div class="flex-grow"><p class="text-[10px] font-black text-gray-400 uppercase leading-none mb-1">${e.date} • ${e.type}</p><p class="font-bold text-gray-800">${e.food}</p></div><button onclick="remove(${e.id})" class="text-gray-300 text-2xl">&times;</button>`;
+                list.appendChild(div);
+            });
+        }
+
+        function remove(id) {
+            const entries = JSON.parse(localStorage.getItem('m74') || '[]').filter(e => e.id !== id);
+            localStorage.setItem('m74', JSON.stringify(entries));
+            render();
+        }
+        render();
+    </script>
+</body>
+</html>
